@@ -20,7 +20,7 @@
    IDEA: dos dados sobre un diapasón de palisandro
    PICTURE: los dos dados grandes y, al revelar, el diagrama del acorde en el mástil
    COLOUR and TYPE: palisandro oscuro, hueso/nácar, latón como acento; Archivo Black + Archivo
-   LAYOUT: dados arriba, botón grande, solución debajo, opciones e historial al final */
+   LAYOUT: dados arriba, botón grande, solución debajo, opciones al final */
 :root{color-scheme:light dark;--bg:light-dark(#faf8f5,#140d0a);--ink:light-dark(#1d1410,#f3ebe3);--soft:light-dark(#6b5b52,#b9a89c);--card:light-dark(#ffffff,#21160f);--line:light-dark(#e6ddd4,#3a2a20);--brass:#c8902e;--wood:#3a2318;--pearl:#efe6da;--root:#e0533d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -56,12 +56,6 @@ button.b.alt{background:transparent;color:var(--ink)}
 .opt select{min-height:44px;font:16px Archivo,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
 .chk{flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:15px}
 .chk input{width:22px;height:22px;accent-color:var(--brass)}
-.hist{margin-top:24px}
-.hist h3{font-size:15px;margin:0 0 8px}
-.hist ol{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
-.hist li{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;white-space:nowrap}
-.timer{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:12px}
-.timer i{display:block;height:100%;width:0;background:var(--brass)}
 </style>
 </head>
 <body>
@@ -83,7 +77,6 @@ button.b.alt{background:transparent;color:var(--ink)}
     <button class="b alt" id="reveal">Ver solución</button>
   </div>
   <p class="hint">Atajos: Espacio = lanzar · S = ver solución</p>
-  <div class="timer" id="timerBar" hidden><i id="timerFill"></i></div>
 
   <section class="sol" id="sol" hidden>
     <h2 id="solTitle"></h2>
@@ -99,13 +92,8 @@ button.b.alt{background:transparent;color:var(--ink)}
     <label class="opt">Notación
       <select id="nota"><option value="es">Do, Re, Mi…</option><option value="en">C, D, E…</option></select>
     </label>
-    <label class="opt">Lanzamiento automático
-      <select id="auto"><option value="0">Desactivado</option><option value="5">Cada 5 s</option><option value="8">Cada 8 s</option><option value="12">Cada 12 s</option><option value="20">Cada 20 s</option></select>
-    </label>
     <label class="opt chk"><input type="checkbox" id="autoSol"> Mostrar la solución siempre</label>
   </div>
-
-  <div class="hist"><h3>Últimos acordes</h3><ol id="hist"><li>Aún no hay lanzamientos</li></ol></div>
 </main>
 
 <script>
@@ -122,9 +110,9 @@ const SHAPES={
   D:{es:'Re',base:2,rootStr:'4.ª (Re)',maj:[null,null,0,2,3,2],min:[null,null,0,2,3,1],roots:[2,4],barre:null}
 };
 const $=id=>document.getElementById(id);
-let cur=null,hist=[],timer=null,tStart=0,raf=0;
+let cur=null;
 const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-for(const k of ['qual','nota','auto']){$(k).value=store.get('caged-'+k,$(k).value)}
+for(const k of ['qual','nota']){$(k).value=store.get('caged-'+k,$(k).value)}
 $('autoSol').checked=store.get('caged-autoSol','0')==='1';
 
 function name(c,full){
@@ -156,11 +144,8 @@ function roll(){
   let i=0;const flick=setInterval(()=>{showDice(pick());if(++i>5){clearInterval(flick);cur=c;showDice(c);done()}},60);
 }
 function done(){
-  hist.unshift(cur);hist=hist.slice(0,10);
-  $('hist').innerHTML=hist.map(h=>`<li>${name(h,false)} · forma ${h.shape}</li>`).join('');
   if($('autoSol').checked) render(); else $('sol').hidden=true;
   $('reveal').textContent='Ver solución';
-  restartTimer();
 }
 function fretOf(c){return (c.pc-SHAPES[c.shape].base+12)%12}
 function render(){
@@ -193,17 +178,9 @@ function drawFB(s,shape,r){
   });
   $('fb').innerHTML=g;
 }
-function restartTimer(){
-  clearTimeout(timer);cancelAnimationFrame(raf);
-  const sec=+$('auto').value;$('timerBar').hidden=!sec;
-  if(!sec) return;
-  tStart=performance.now();
-  const tick=()=>{const p=Math.min(1,(performance.now()-tStart)/(sec*1000));$('timerFill').style.width=(p*100)+'%';if(p<1)raf=requestAnimationFrame(tick)};tick();
-  timer=setTimeout(roll,sec*1000);
-}
 $('roll').onclick=roll;$('dNote').onclick=roll;$('dShape').onclick=roll;
 $('reveal').onclick=()=>{if(!cur){roll();return}if($('sol').hidden)render();else{$('sol').hidden=true;$('reveal').textContent='Ver solución'}};
-for(const k of ['qual','nota','auto']) $(k).onchange=()=>{store.set('caged-'+k,$(k).value);if(k==='nota'&&cur){showDice(cur);$('hist').innerHTML=hist.map(h=>`<li>${name(h,false)} · forma ${h.shape}</li>`).join('');if(!$('sol').hidden)render()}if(k==='auto')restartTimer()};
+for(const k of ['qual','nota']) $(k).onchange=()=>{store.set('caged-'+k,$(k).value);if(k==='nota'&&cur){showDice(cur);if(!$('sol').hidden)render()}};
 $('autoSol').onchange=()=>{store.set('caged-autoSol',$('autoSol').checked?'1':'0');if($('autoSol').checked)render()};
 document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();roll()}if(e.key==='s'||e.key==='S')$('reveal').click()});
 }
