@@ -91,8 +91,8 @@ button.b.alt{background:transparent;color:var(--ink)}
   <section class="sol" id="sol" hidden>
     <h2 id="solTitle"></h2>
     <p class="facts" id="facts"></p>
-    <svg class="fb" id="fb" viewBox="0 0 420 200" role="img" aria-label="Diagrama del acorde"></svg>
-    <div class="legend"><span><i class="dot" style="background:var(--root)"></i>Fundamental</span><span><i class="dot" style="background:var(--pearl);border:1px solid #999"></i>Resto de notas</span><span>✕ cuerda que no se toca · cuerda 1 (Mi aguda) arriba</span></div>
+    <svg class="fb" id="fb" viewBox="0 0 360 210" role="img" aria-label="Diagrama del acorde"></svg>
+    <div class="legend"><span><i class="dot" style="background:var(--root)"></i>Fundamental</span><span><i class="dot" style="background:var(--pearl);border:1px solid #999"></i>Resto de notas</span><span>✕ cuerda que no se toca</span></div>
   </section>
 
   <div class="opts">
@@ -120,7 +120,7 @@ button.b.alt{background:transparent;color:var(--ink)}
       <p class="hint" id="typeHint" aria-live="polite"></p>
     </fieldset>
     <label class="opt">Notación
-      <select id="nota"><option value="es">Do, Re, Mi…</option><option value="en">C, D, E…</option></select>
+      <select id="nota"><option value="es">Latina</option><option value="en">Americana</option></select>
     </label>
   </div>
 </main>
@@ -228,13 +228,26 @@ function render(){
   $('solTitle').textContent=`${name(cur,true)} (${name(cur,false)}) con forma de ${s.es} (${cur.shape})`;
   const where=(r===0?'cuerda al aire':`traste ${r}`)+(r+12<=15?` (o ${r+12})`:'')+(open&&r>0?' · posición abierta':'');
   $('facts').innerHTML=`<span>Fundamental en la cuerda <b>${s.rootStr}</b></span><span>Posición: <b>${where}</b></span>`;
-  drawFB(s,shape,r,cur.pc);
+  drawFB(s,shape,r,cur);
   $('sol').hidden=false;$('reveal').textContent='Ocultar solución';
 }
-function drawFB(s,shape,r,rootPc){
+// Nombre de cada nota del acorde escrito según su función (3.ª, 5.ª, 7.ª): p. ej. Mi♭ en Do menor
+const LET_ES=['Do','Re','Mi','Fa','Sol','La','Si'],LET_EN=['C','D','E','F','G','A','B'],LET_PC=[0,2,4,5,7,9,11];
+const ACC_SYM={0:'',1:'♯',2:'𝄪',11:'♭',10:'𝄫'};
+function spell(c){
+  const rootLet=LET_PC.indexOf(c.pc)>=0?LET_PC.indexOf(c.pc):LET_PC.indexOf(c.flat?(c.pc+1)%12:(c.pc+11)%12);
+  const names=$('nota').value==='es'?LET_ES:LET_EN,out={};
+  for(const iv of TYPES[c.type].iv){
+    const steps={0:0,3:2,4:2,7:4,10:6,11:6}[iv],l=(rootLet+steps)%7,pc=(c.pc+iv)%12;
+    out[pc]=names[l]+ACC_SYM[(pc-LET_PC[l]+12)%12];
+  }
+  return out;
+}
+function drawFB(s,shape,r,c){
+  const rootPc=c.pc,lbl=spell(c);
   const fr=shape.filter(o=>o!==null).map(o=>r+o),lo=Math.min(...fr),hi=Math.max(...fr),open=lo===0;
   const first=open?1:lo,cols=Math.max(4,hi-first+1); // primer traste dibujado y nº de trastes
-  const W=420,H=200,L=60,R=400,T=26,B=170,cw=(R-L)/cols,sg=(B-T)/5;
+  const W=360,H=210,L=50,R=345,T=24,B=176,cw=(R-L)/cols,sg=(B-T)/5;
   const y=i=>T+(5-i)*sg; // i=0 cuerda 6 (abajo)
   const x=f=>L+(f-first+.5)*cw;
   let g=`<rect x="${L}" y="${T-8}" width="${R-L}" height="${B-T+16}" rx="4" fill="#3a2318"/>`;
@@ -249,7 +262,7 @@ function drawFB(s,shape,r,rootPc){
     if(o===null){g+=`<text x="${L-18}" y="${y(i)+5}" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">✕</text>`;return}
     const f=r+o,isRoot=(OPEN[i]+f)%12===rootPc,col=isRoot?'#e0533d':'#efe6da';
     if(f===0) g+=`<circle cx="${L-18}" cy="${y(i)}" r="8" fill="none" stroke="${isRoot?'#e0533d':'currentColor'}" stroke-width="2.5"/>`;
-    else g+=`<circle cx="${x(f)}" cy="${y(i)}" r="11" fill="${col}" stroke="#1d1410" stroke-width="1.5"/>`;
+    else g+=`<circle cx="${x(f)}" cy="${y(i)}" r="14" fill="${col}" stroke="#1d1410" stroke-width="1.5"/><text x="${x(f)}" y="${y(i)+4}" text-anchor="middle" font-size="12" font-weight="700" fill="${isRoot?'#fff':'#1d1410'}">${lbl[(OPEN[i]+f)%12]}</text>`;
   });
   $('fb').innerHTML=g;
 }
