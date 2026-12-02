@@ -54,8 +54,6 @@ button.b.alt{background:transparent;color:var(--ink)}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:26px}
 .opt{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--soft)}
 .opt select{min-height:44px;font:16px Archivo,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
-.chk{flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:15px}
-.chk input{width:22px;height:22px;accent-color:var(--brass)}
 .shapes{border:0;padding:0;margin:0;grid-column:1/-1}
 .shapes legend{font-size:14px;color:var(--soft);padding:0;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -111,7 +109,6 @@ button.b.alt{background:transparent;color:var(--ink)}
     <label class="opt">Notación
       <select id="nota"><option value="es">Do, Re, Mi…</option><option value="en">C, D, E…</option></select>
     </label>
-    <label class="opt chk"><input type="checkbox" id="autoSol"> Mostrar la solución siempre</label>
   </div>
 </main>
 
@@ -136,7 +133,6 @@ const $=id=>document.getElementById(id);
 let cur=null;
 const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 for(const k of ['qual','nota']){$(k).value=store.get('caged-'+k,$(k).value)}
-$('autoSol').checked=store.get('caged-autoSol','0')==='1';
 const boxes=[...document.querySelectorAll('.chip input')];
 let shapes=store.get('caged-shapes','CAGED').split('').filter(x=>SHAPES[x]);
 if(!shapes.length) shapes=['C','A','G','E','D'];
@@ -181,7 +177,7 @@ function roll(){
   let i=0;const flick=setInterval(()=>{showDice(pick());if(++i>5){clearInterval(flick);cur=c;showDice(c);done()}},60);
 }
 function done(){
-  if($('autoSol').checked) render(); else $('sol').hidden=true;
+  $('sol').hidden=true;
   $('reveal').textContent='Ver solución';
 }
 function fretOf(c){const s=SHAPES[c.shape];let r=(c.pc-s.base+12)%12;if(r<s.minR)r+=12;return r}
@@ -220,7 +216,6 @@ function drawFB(s,shape,r){
 $('roll').onclick=roll;$('dNote').onclick=roll;$('dShape').onclick=roll;
 $('reveal').onclick=()=>{if(!cur){roll();return}if($('sol').hidden)render();else{$('sol').hidden=true;$('reveal').textContent='Ver solución'}};
 for(const k of ['qual','nota']) $(k).onchange=()=>{store.set('caged-'+k,$(k).value);if(k==='nota'&&cur){showDice(cur);if(!$('sol').hidden)render()}};
-$('autoSol').onchange=()=>{store.set('caged-autoSol',$('autoSol').checked?'1':'0');if($('autoSol').checked)render()};
 document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();roll()}if(e.key==='s'||e.key==='S')$('reveal').click()});
 }
 if ('serviceWorker' in navigator) {
