@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dados CAGED</title>
-<meta name="description" content="Practica el sistema CAGED con las formas de Mi, La y Re lanzando dos dados.">
+<meta name="description" content="Practica el sistema CAGED lanzando dos dados: un acorde y la forma con la que tocarlo.">
 <meta name="theme-color" content="#3a2318">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: práctica de guitarra, directa, como una herramienta de ensayo
-   IDEA: dos dados sobre un diapasón de palisandro
+   IDEA: dos dados sobre un diapasón de palisandro (formas C, A, G, E y D)
    PICTURE: los dos dados grandes y, al revelar, el diagrama del acorde en el mástil
    COLOUR and TYPE: palisandro oscuro, hueso/nácar, latón como acento; Archivo Black + Archivo
    LAYOUT: dados arriba, botón grande, solución debajo, opciones al final */
@@ -56,11 +56,19 @@ button.b.alt{background:transparent;color:var(--ink)}
 .opt select{min-height:44px;font:16px Archivo,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
 .chk{flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:15px}
 .chk input{width:22px;height:22px;accent-color:var(--brass)}
+.shapes{border:0;padding:0;margin:0;grid-column:1/-1}
+.shapes legend{font-size:14px;color:var(--soft);padding:0;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;width:1px;height:1px}
+.chip span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;white-space:nowrap}
+.chip input:checked+span{background:var(--brass);border-color:var(--brass);color:#1d1410}
+.chip input:focus-visible+span{outline:3px solid var(--brass);outline-offset:2px}
 </style>
 </head>
 <body>
 <main class="band">
-  <h1>Dados CAGED: Mi, La y Re</h1>
+  <h1>Dados CAGED</h1>
   <p class="sub">Lanza, busca el acorde en el mástil con la forma indicada y luego comprueba.</p>
 
   <div class="dice">
@@ -68,7 +76,7 @@ button.b.alt{background:transparent;color:var(--ink)}
       <span class="k">Acorde</span><span class="v" id="vNote">–</span><span class="n" id="nNote">Pulsa para lanzar</span>
     </button>
     <button class="die shape" id="dShape" aria-label="Dado de forma">
-      <span class="k">Forma</span><span class="v" id="vShape">–</span><span class="n" id="nShape">E · A · D</span>
+      <span class="k">Forma</span><span class="v" id="vShape">–</span><span class="n" id="nShape">C · A · G · E · D</span>
     </button>
   </div>
 
@@ -86,6 +94,17 @@ button.b.alt{background:transparent;color:var(--ink)}
   </section>
 
   <div class="opts">
+    <fieldset class="shapes">
+      <legend>Formas que pueden salir en el dado</legend>
+      <div class="chips">
+        <label class="chip"><input type="checkbox" value="C"><span>C · Do</span></label>
+        <label class="chip"><input type="checkbox" value="A"><span>A · La</span></label>
+        <label class="chip"><input type="checkbox" value="G"><span>G · Sol</span></label>
+        <label class="chip"><input type="checkbox" value="E"><span>E · Mi</span></label>
+        <label class="chip"><input type="checkbox" value="D"><span>D · Re</span></label>
+      </div>
+      <p class="hint" id="shapeHint" aria-live="polite"></p>
+    </fieldset>
     <label class="opt">Calidad del acorde
       <select id="qual"><option value="both">Mayores y menores</option><option value="maj">Solo mayores</option><option value="min">Solo menores</option></select>
     </label>
@@ -103,17 +122,35 @@ const ESb=['Do','Re♭','Re','Mi♭','Mi','Fa','Sol♭','Sol','La♭','La','Si�
 const EN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const ENb=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const ACC=[1,3,6,8,10];
-// Formas: trastes relativos de cuerda 6 a 1 (null = no se toca); roots = índices de cuerda con fundamental
+// Formas: trastes relativos a la fundamental, de cuerda 6 a 1 (null = no se toca)
+// base = nota al aire de la cuerda de la fundamental; minR = traste mínimo para que la forma quepa en el mástil
+// roots = índices de cuerda (0 = 6.ª) con fundamental
 const SHAPES={
-  E:{es:'Mi',base:4,rootStr:'6.ª (Mi grave)',maj:[0,2,2,1,0,0],min:[0,2,2,0,0,0],roots:[0,3,5],barre:[0,5]},
-  A:{es:'La',base:9,rootStr:'5.ª (La)',maj:[null,0,2,2,2,0],min:[null,0,2,2,1,0],roots:[1,3],barre:[1,5]},
-  D:{es:'Re',base:2,rootStr:'4.ª (Re)',maj:[null,null,0,2,3,2],min:[null,null,0,2,3,1],roots:[2,4],barre:null}
+  C:{es:'Do',base:9,minR:3,rootStr:'5.ª (La)',maj:[null,0,-1,-3,-2,-3],min:[null,0,-2,-3,-2,null],roots:[1,4],barre:null},
+  G:{es:'Sol',base:4,minR:3,rootStr:'6.ª (Mi grave)',maj:[0,-1,-3,-3,-3,0],min:[0,-2,-3,-3,0,0],roots:[0,3,5],barre:null},
+  E:{minR:0,es:'Mi',base:4,rootStr:'6.ª (Mi grave)',maj:[0,2,2,1,0,0],min:[0,2,2,0,0,0],roots:[0,3,5],barre:[0,5]},
+  A:{minR:0,es:'La',base:9,rootStr:'5.ª (La)',maj:[null,0,2,2,2,0],min:[null,0,2,2,1,0],roots:[1,3],barre:[1,5]},
+  D:{minR:0,es:'Re',base:2,rootStr:'4.ª (Re)',maj:[null,null,0,2,3,2],min:[null,null,0,2,3,1],roots:[2,4],barre:null}
 };
 const $=id=>document.getElementById(id);
 let cur=null;
 const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 for(const k of ['qual','nota']){$(k).value=store.get('caged-'+k,$(k).value)}
 $('autoSol').checked=store.get('caged-autoSol','0')==='1';
+const boxes=[...document.querySelectorAll('.chip input')];
+let shapes=store.get('caged-shapes','CAGED').split('').filter(x=>SHAPES[x]);
+if(!shapes.length) shapes=['C','A','G','E','D'];
+for(const b of boxes){
+  b.checked=shapes.includes(b.value);
+  b.onchange=()=>{
+    const sel=boxes.filter(x=>x.checked).map(x=>x.value);
+    if(!sel.length){b.checked=true;$('shapeHint').textContent='Tiene que quedar al menos una forma marcada.';return}
+    $('shapeHint').textContent='';
+    shapes=sel;store.set('caged-shapes',sel.join(''));
+    if(!cur) $('nShape').textContent=sel.join(' · ');
+  };
+}
+$('nShape').textContent=shapes.join(' · ');
 
 function name(c,full){
   const flat=c.flat, es=$('nota').value==='es';
@@ -128,7 +165,7 @@ function pick(){
   const q=$('qual').value;let c;
   do{
     const pc=rnd(12);
-    c={pc,flat:ACC.includes(pc)&&Math.random()<.5,min:q==='min'||(q==='both'&&Math.random()<.5),shape:'EAD'[rnd(3)]};
+    c={pc,flat:ACC.includes(pc)&&Math.random()<.5,min:q==='min'||(q==='both'&&Math.random()<.5),shape:shapes[rnd(shapes.length)]};
   }while(cur&&c.pc===cur.pc&&c.shape===cur.shape&&c.min===cur.min);
   return c;
 }
@@ -147,25 +184,27 @@ function done(){
   if($('autoSol').checked) render(); else $('sol').hidden=true;
   $('reveal').textContent='Ver solución';
 }
-function fretOf(c){return (c.pc-SHAPES[c.shape].base+12)%12}
+function fretOf(c){const s=SHAPES[c.shape];let r=(c.pc-s.base+12)%12;if(r<s.minR)r+=12;return r}
 function render(){
   if(!cur) return;
-  const s=SHAPES[cur.shape],r=fretOf(cur);
+  const s=SHAPES[cur.shape],r=fretOf(cur),shape=cur.min?s.min:s.maj;
+  const open=Math.min(...shape.filter(o=>o!==null).map(o=>r+o))===0;
   $('solTitle').textContent=`${name(cur,true)} con forma de ${s.es}${cur.min?' menor':''} (${cur.shape})`;
-  const where=r===0?'acorde al aire (también en el traste 12)':`traste ${r}`+(r+12<=15?` (o ${r+12})`:'');
+  const where=(r===0?'cuerda al aire':`traste ${r}`)+(r+12<=15?` (o ${r+12})`:'')+(open&&r>0?' · posición abierta':'');
   $('facts').innerHTML=`<span>Fundamental en la cuerda <b>${s.rootStr}</b></span><span>Posición: <b>${where}</b></span>`;
-  drawFB(s,cur.min?s.min:s.maj,r);
+  drawFB(s,shape,r);
   $('sol').hidden=false;$('reveal').textContent='Ocultar solución';
 }
 function drawFB(s,shape,r){
-  const W=420,H=200,L=60,R=400,T=26,B=170,cols=4,cw=(R-L)/cols,sg=(B-T)/5;
-  const first=r===0?1:r; // primer traste dibujado
+  const fr=shape.filter(o=>o!==null).map(o=>r+o),lo=Math.min(...fr),hi=Math.max(...fr),open=lo===0;
+  const first=open?1:lo,cols=Math.max(4,hi-first+1); // primer traste dibujado y nº de trastes
+  const W=420,H=200,L=60,R=400,T=26,B=170,cw=(R-L)/cols,sg=(B-T)/5;
   const y=i=>T+(5-i)*sg; // i=0 cuerda 6 (abajo)
   const x=f=>L+(f-first+.5)*cw;
   let g=`<rect x="${L}" y="${T-8}" width="${R-L}" height="${B-T+16}" rx="4" fill="#3a2318"/>`;
   for(const f of [3,5,7,9,15,17]) if(f>=first&&f<first+cols) g+=`<circle cx="${x(f)}" cy="${(T+B)/2}" r="6" fill="#efe6da" opacity=".55"/>`;
   if(12>=first&&12<first+cols) g+=`<circle cx="${x(12)}" cy="${T+sg*1.5}" r="6" fill="#efe6da" opacity=".55"/><circle cx="${x(12)}" cy="${T+sg*3.5}" r="6" fill="#efe6da" opacity=".55"/>`;
-  for(let k=0;k<=cols;k++){const X=L+k*cw;g+=`<line x1="${X}" y1="${T-8}" x2="${X}" y2="${B+8}" stroke="${k===0&&r===0?'#efe6da':'#b7b2ad'}" stroke-width="${k===0&&r===0?7:3}"/>`}
+  for(let k=0;k<=cols;k++){const X=L+k*cw;g+=`<line x1="${X}" y1="${T-8}" x2="${X}" y2="${B+8}" stroke="${k===0&&open?'#efe6da':'#b7b2ad'}" stroke-width="${k===0&&open?7:3}"/>`}
   for(let i=0;i<6;i++) g+=`<line x1="${L}" y1="${y(i)}" x2="${R}" y2="${y(i)}" stroke="#d9d2c8" stroke-width="${1+(5-i)*.35}"/>`;
   for(let k=0;k<cols;k++) g+=`<text x="${L+(k+.5)*cw}" y="${H-6}" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">${first+k}</text>`;
   ['1','2','3','4','5','6'].reverse().forEach((t,i)=>g+=`<text x="12" y="${y(i)+5}" font-size="13" fill="currentColor" opacity=".7">${t}</text>`);

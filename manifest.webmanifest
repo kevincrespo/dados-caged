@@ -1,7 +1,7 @@
 {
   "name": "Dados CAGED",
   "short_name": "Dados CAGED",
-  "description": "Practica el sistema CAGED con las formas de Mi, La y Re lanzando dos dados.",
+  "description": "Practica el sistema CAGED lanzando dos dados: un acorde y la forma con la que tocarlo.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
