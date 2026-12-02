@@ -1,6 +1,6 @@
 // Service worker de Dados CAGED.
 // Sube el número de CACHE cada vez que cambies algún archivo para que los móviles descarguen la versión nueva.
-const CACHE = 'dados-caged-v5';
+const CACHE = 'dados-caged-v6';
 const FONT_CACHE = 'dados-caged-fonts';
 const APP_SHELL = [
   './',

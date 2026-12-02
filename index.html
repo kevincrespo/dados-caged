@@ -41,6 +41,7 @@ h1{font:400 clamp(28px,6vw,44px)/1.05 "Archivo Black",Archivo,sans-serif;margin:
 @media(prefers-reduced-motion:reduce){.rolling{animation:none}}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 6px}
 button.b{min-height:48px;padding:0 22px;border-radius:999px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:600 17px Archivo,sans-serif;cursor:pointer;flex:1 1 180px}
+button.b[hidden]{display:none}
 button.b.alt{background:transparent;color:var(--ink)}
 .hint{font-size:13px;color:var(--soft);margin:6px 0 0}
 .sol{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
@@ -80,7 +81,7 @@ button.b.alt{background:transparent;color:var(--ink)}
 
   <div class="actions">
     <button class="b" id="roll">Lanzar dados</button>
-    <button class="b alt" id="reveal">Ver solución</button>
+    <button class="b alt" id="reveal" hidden>Ver solución</button>
   </div>
   <p class="hint">Atajos: Espacio = lanzar · S = ver solución</p>
 
@@ -178,6 +179,7 @@ function roll(){
 }
 function done(){
   $('sol').hidden=true;
+  $('reveal').hidden=false;
   $('reveal').textContent='Ver solución';
 }
 function fretOf(c){const s=SHAPES[c.shape];let r=(c.pc-s.base+12)%12;if(r<s.minR)r+=12;return r}
