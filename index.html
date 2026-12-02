@@ -66,6 +66,8 @@ button.b.alt{background:transparent;color:var(--ink)}
 .chip span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;white-space:nowrap}
 .chip input:checked+span{background:var(--brass);border-color:var(--brass);color:#1d1410}
 .chip input:focus-visible+span{outline:3px solid var(--brass);outline-offset:2px}
+.share{margin-top:32px;padding-top:22px;border-top:1px solid var(--line)}
+.share .b{width:100%;flex:none}
 </style>
 </head>
 <body>
@@ -123,6 +125,11 @@ button.b.alt{background:transparent;color:var(--ink)}
       <select id="nota"><option value="es">Latina</option><option value="en">Americana</option></select>
     </label>
   </div>
+
+  <footer class="share">
+    <button class="b alt" id="share">Compartir con amigos</button>
+    <p class="hint" id="shareMsg" aria-live="polite"></p>
+  </footer>
 </main>
 
 <script>
@@ -266,6 +273,18 @@ function drawFB(s,shape,r,c){
   });
   $('fb').innerHTML=g;
 }
+// Compartir: menú del sistema si existe; si no, copia el enlace al portapapeles
+const SHARE_URL='https://kevincrespo.github.io/dados-caged/';
+const SHARE_TEXT='Practica el sistema CAGED de guitarra con dados: ';
+$('share').onclick=async()=>{
+  $('shareMsg').textContent='';
+  if(navigator.share){
+    try{await navigator.share({title:'Dados CAGED',text:SHARE_TEXT,url:SHARE_URL});return}
+    catch(e){if(e.name==='AbortError')return}
+  }
+  try{await navigator.clipboard.writeText(SHARE_TEXT+SHARE_URL);$('shareMsg').textContent='Enlace copiado. Pégalo donde quieras.'}
+  catch(e){$('shareMsg').textContent='No se ha podido copiar. El enlace es: '+SHARE_URL}
+};
 $('roll').onclick=roll;$('dNote').onclick=roll;$('dShape').onclick=roll;
 $('reveal').onclick=()=>{if(!cur){roll();return}if($('sol').hidden)render();else{$('sol').hidden=true;$('reveal').textContent='Ver solución'}};
 $('nota').onchange=()=>{store.set('caged-nota',$('nota').value);if(cur){showDice(cur);if(!$('sol').hidden)render()}};
