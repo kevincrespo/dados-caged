@@ -33,6 +33,8 @@ h1{font:400 clamp(28px,6vw,44px)/1.05 "Archivo Black",Archivo,sans-serif;margin:
 .die:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--brass);outline-offset:3px}
 .die .k{font-size:13px;color:#7a685c;font-weight:600}
 .die .v{font:400 clamp(38px,11vw,84px)/1 "Archivo Black",sans-serif;letter-spacing:-.02em}
+.die .v.long{font-size:clamp(28px,8vw,60px)}
+.die .v.xlong{font-size:clamp(20px,5.6vw,38px)}
 .die .n{font-size:clamp(14px,3.4vw,18px);color:#5a473b;font-weight:600;margin-top:6px;text-align:center}
 .die.shape{background:linear-gradient(155deg,#4a2c1e,var(--wood));color:var(--pearl);box-shadow:0 2px 0 #6a4330 inset,0 -6px 0 #241409 inset,0 14px 28px rgba(40,20,10,.35)}
 .die.shape .k,.die.shape .n{color:#d7c3ad}
@@ -95,7 +97,7 @@ button.b.alt{background:transparent;color:var(--ink)}
   <div class="opts">
     <fieldset class="shapes">
       <legend>Formas que pueden salir en el dado</legend>
-      <div class="chips">
+      <div class="chips" id="shapeChips">
         <label class="chip"><input type="checkbox" value="C"><span>C · Do</span></label>
         <label class="chip"><input type="checkbox" value="A"><span>A · La</span></label>
         <label class="chip"><input type="checkbox" value="G"><span>G · Sol</span></label>
@@ -104,9 +106,17 @@ button.b.alt{background:transparent;color:var(--ink)}
       </div>
       <p class="hint" id="shapeHint" aria-live="polite"></p>
     </fieldset>
-    <label class="opt">Calidad del acorde
-      <select id="qual"><option value="both">Mayores y menores</option><option value="maj">Solo mayores</option><option value="min">Solo menores</option></select>
-    </label>
+    <fieldset class="shapes">
+      <legend>Tipos de acorde que pueden salir</legend>
+      <div class="chips" id="typeChips">
+        <label class="chip"><input type="checkbox" value="maj"><span>Mayor</span></label>
+        <label class="chip"><input type="checkbox" value="min"><span>Menor (m)</span></label>
+        <label class="chip"><input type="checkbox" value="7"><span>Séptima (7)</span></label>
+        <label class="chip"><input type="checkbox" value="maj7"><span>Séptima mayor (maj7)</span></label>
+        <label class="chip"><input type="checkbox" value="m7"><span>Menor séptima (m7)</span></label>
+      </div>
+      <p class="hint" id="typeHint" aria-live="polite"></p>
+    </fieldset>
     <label class="opt">Notación
       <select id="nota"><option value="es">Do, Re, Mi…</option><option value="en">C, D, E…</option></select>
     </label>
@@ -120,57 +130,82 @@ const ESb=['Do','Re♭','Re','Mi♭','Mi','Fa','Sol♭','Sol','La♭','La','Si�
 const EN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const ENb=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const ACC=[1,3,6,8,10];
+const OPEN=[4,9,2,7,11,4]; // notas al aire de cuerda 6 a 1 (Mi La Re Sol Si Mi)
+// Tipos de acorde: sym = cifrado; es/en = nombre completo; iv = intervalos en semitonos
+const TYPES={
+  maj:{sym:'',es:'mayor',en:'major',iv:[0,4,7]},
+  min:{sym:'m',es:'menor',en:'minor',iv:[0,3,7]},
+  '7':{sym:'7',es:'séptima',en:'seventh',iv:[0,4,7,10]},
+  maj7:{sym:'maj7',es:'séptima mayor',en:'major seventh',iv:[0,4,7,11]},
+  m7:{sym:'m7',es:'menor séptima',en:'minor seventh',iv:[0,3,7,10]}
+};
 // Formas: trastes relativos a la fundamental, de cuerda 6 a 1 (null = no se toca)
 // base = nota al aire de la cuerda de la fundamental; minR = traste mínimo para que la forma quepa en el mástil
-// roots = índices de cuerda (0 = 6.ª) con fundamental
 const SHAPES={
-  C:{es:'Do',base:9,minR:3,rootStr:'5.ª (La)',maj:[null,0,-1,-3,-2,-3],min:[null,0,-2,-3,-2,null],roots:[1,4],barre:null},
-  G:{es:'Sol',base:4,minR:3,rootStr:'6.ª (Mi grave)',maj:[0,-1,-3,-3,-3,0],min:[0,-2,-3,-3,0,0],roots:[0,3,5],barre:null},
-  E:{minR:0,es:'Mi',base:4,rootStr:'6.ª (Mi grave)',maj:[0,2,2,1,0,0],min:[0,2,2,0,0,0],roots:[0,3,5],barre:[0,5]},
-  A:{minR:0,es:'La',base:9,rootStr:'5.ª (La)',maj:[null,0,2,2,2,0],min:[null,0,2,2,1,0],roots:[1,3],barre:[1,5]},
-  D:{minR:0,es:'Re',base:2,rootStr:'4.ª (Re)',maj:[null,null,0,2,3,2],min:[null,null,0,2,3,1],roots:[2,4],barre:null}
+  C:{es:'Do',base:9,minR:3,rootStr:'5.ª (La)',barre:null,v:{
+    maj:[null,0,-1,-3,-2,-3], min:[null,0,-2,-3,-2,null], '7':[null,0,-1,0,-2,-3],
+    maj7:[null,0,-1,-3,-3,-3], m7:[null,0,-2,0,-2,null]}},
+  A:{es:'La',base:9,minR:0,rootStr:'5.ª (La)',barre:[1,5],v:{
+    maj:[null,0,2,2,2,0], min:[null,0,2,2,1,0], '7':[null,0,2,0,2,0],
+    maj7:[null,0,2,1,2,0], m7:[null,0,2,0,1,0]}},
+  G:{es:'Sol',base:4,minR:3,rootStr:'6.ª (Mi grave)',barre:null,v:{
+    maj:[0,-1,-3,-3,-3,0], min:[0,-2,-3,-3,0,0], '7':[0,-1,-3,-3,-3,-2],
+    maj7:[0,-1,-3,-3,-3,-1], m7:[0,-2,-3,-3,0,-2]}},
+  E:{es:'Mi',base:4,minR:0,rootStr:'6.ª (Mi grave)',barre:[0,5],v:{
+    maj:[0,2,2,1,0,0], min:[0,2,2,0,0,0], '7':[0,2,0,1,0,0],
+    maj7:[0,2,1,1,0,0], m7:[0,2,0,0,0,0]}},
+  D:{es:'Re',base:2,minR:0,rootStr:'4.ª (Re)',barre:null,v:{
+    maj:[null,null,0,2,3,2], min:[null,null,0,2,3,1], '7':[null,null,0,2,1,2],
+    maj7:[null,null,0,2,2,2], m7:[null,null,0,2,1,1]}}
 };
 const $=id=>document.getElementById(id);
 let cur=null;
 const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-for(const k of ['qual','nota']){$(k).value=store.get('caged-'+k,$(k).value)}
-const boxes=[...document.querySelectorAll('.chip input')];
-let shapes=store.get('caged-shapes','CAGED').split('').filter(x=>SHAPES[x]);
-if(!shapes.length) shapes=['C','A','G','E','D'];
-for(const b of boxes){
-  b.checked=shapes.includes(b.value);
-  b.onchange=()=>{
-    const sel=boxes.filter(x=>x.checked).map(x=>x.value);
-    if(!sel.length){b.checked=true;$('shapeHint').textContent='Tiene que quedar al menos una forma marcada.';return}
-    $('shapeHint').textContent='';
-    shapes=sel;store.set('caged-shapes',sel.join(''));
-    if(!cur) $('nShape').textContent=sel.join(' · ');
-  };
+$('nota').value=store.get('caged-nota',$('nota').value);
+
+// Grupos de botones marcables (formas y tipos de acorde); siempre queda al menos uno marcado
+function chipGroup(boxId,hintId,key,def,valid,onChange){
+  const boxes=[...$(boxId).querySelectorAll('input')];
+  let sel=store.get(key,def).split(',').filter(valid);
+  if(!sel.length) sel=def.split(',');
+  for(const b of boxes){
+    b.checked=sel.includes(b.value);
+    b.onchange=()=>{
+      const now=boxes.filter(x=>x.checked).map(x=>x.value);
+      if(!now.length){b.checked=true;$(hintId).textContent='Tiene que quedar al menos una opción marcada.';return}
+      $(hintId).textContent='';store.set(key,now.join(','));onChange(now);
+    };
+  }
+  onChange(sel);
 }
-$('nShape').textContent=shapes.join(' · ');
+let shapes=[],types=[];
+// Paso de la opción antigua "Calidad del acorde" a los nuevos botones
+const oldQual=store.get('caged-qual',null);
+const typeDef={maj:'maj',min:'min',both:'maj,min'}[oldQual]||'maj,min';
+chipGroup('shapeChips','shapeHint','caged-shapes2','C,A,G,E,D',x=>!!SHAPES[x],sel=>{shapes=sel;if(!cur)$('nShape').textContent=sel.join(' · ')});
+chipGroup('typeChips','typeHint','caged-types',typeDef,x=>!!TYPES[x],sel=>{types=sel});
 
 function name(c,full){
-  const flat=c.flat, es=$('nota').value==='es';
-  const arr=es?(flat?ESb:ES):(flat?ENb:EN);
-  const root=arr[c.pc];
-  if(!full) return root+(c.min?'m':'');
-  return es?root+(c.min?' menor':' mayor'):root+(c.min?' minor':' major');
+  const es=$('nota').value==='es';
+  const arr=es?(c.flat?ESb:ES):(c.flat?ENb:EN);
+  const t=TYPES[c.type];
+  return full?`${arr[c.pc]} ${es?t.es:t.en}`:arr[c.pc]+t.sym;
 }
-function shapeName(s){return $('nota').value==='es'?SHAPES[s].es:s}
 function rnd(n){return Math.floor(Math.random()*n)}
 function pick(){
-  const q=$('qual').value;let c;
+  let c,tries=0;
   do{
     const pc=rnd(12);
-    c={pc,flat:ACC.includes(pc)&&Math.random()<.5,min:q==='min'||(q==='both'&&Math.random()<.5),shape:shapes[rnd(shapes.length)]};
-  }while(cur&&c.pc===cur.pc&&c.shape===cur.shape&&c.min===cur.min);
+    c={pc,flat:ACC.includes(pc)&&Math.random()<.5,type:types[rnd(types.length)],shape:shapes[rnd(shapes.length)]};
+  }while(cur&&++tries<20&&c.pc===cur.pc&&c.shape===cur.shape&&c.type===cur.type);
   return c;
 }
 function showDice(c){
-  $('vNote').textContent=name(c,false);
+  const v=$('vNote'),txt=name(c,false);
+  v.textContent=txt;v.className='v'+(txt.length>=6?' xlong':txt.length>=4?' long':'');
   $('nNote').textContent=name(c,true);
   $('vShape').textContent=c.shape;
-  $('nShape').textContent='Forma de '+SHAPES[c.shape].es+(c.min?' menor':'');
+  $('nShape').textContent='Forma de '+SHAPES[c.shape].es;
 }
 function roll(){
   const c=pick();
@@ -185,15 +220,15 @@ function done(){
 function fretOf(c){const s=SHAPES[c.shape];let r=(c.pc-s.base+12)%12;if(r<s.minR)r+=12;return r}
 function render(){
   if(!cur) return;
-  const s=SHAPES[cur.shape],r=fretOf(cur),shape=cur.min?s.min:s.maj;
+  const s=SHAPES[cur.shape],r=fretOf(cur),shape=s.v[cur.type];
   const open=Math.min(...shape.filter(o=>o!==null).map(o=>r+o))===0;
-  $('solTitle').textContent=`${name(cur,true)} con forma de ${s.es}${cur.min?' menor':''} (${cur.shape})`;
+  $('solTitle').textContent=`${name(cur,true)} (${name(cur,false)}) con forma de ${s.es} (${cur.shape})`;
   const where=(r===0?'cuerda al aire':`traste ${r}`)+(r+12<=15?` (o ${r+12})`:'')+(open&&r>0?' · posición abierta':'');
   $('facts').innerHTML=`<span>Fundamental en la cuerda <b>${s.rootStr}</b></span><span>Posición: <b>${where}</b></span>`;
-  drawFB(s,shape,r);
+  drawFB(s,shape,r,cur.pc);
   $('sol').hidden=false;$('reveal').textContent='Ocultar solución';
 }
-function drawFB(s,shape,r){
+function drawFB(s,shape,r,rootPc){
   const fr=shape.filter(o=>o!==null).map(o=>r+o),lo=Math.min(...fr),hi=Math.max(...fr),open=lo===0;
   const first=open?1:lo,cols=Math.max(4,hi-first+1); // primer traste dibujado y nº de trastes
   const W=420,H=200,L=60,R=400,T=26,B=170,cw=(R-L)/cols,sg=(B-T)/5;
@@ -209,7 +244,7 @@ function drawFB(s,shape,r){
   if(s.barre&&r>0){g+=`<rect x="${x(r)-9}" y="${y(s.barre[1])-11}" width="18" height="${y(s.barre[0])-y(s.barre[1])+22}" rx="9" fill="#efe6da" opacity=".35"/>`}
   shape.forEach((o,i)=>{
     if(o===null){g+=`<text x="${L-18}" y="${y(i)+5}" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">✕</text>`;return}
-    const f=r+o,isRoot=s.roots.includes(i),col=isRoot?'#e0533d':'#efe6da';
+    const f=r+o,isRoot=(OPEN[i]+f)%12===rootPc,col=isRoot?'#e0533d':'#efe6da';
     if(f===0) g+=`<circle cx="${L-18}" cy="${y(i)}" r="8" fill="none" stroke="${isRoot?'#e0533d':'currentColor'}" stroke-width="2.5"/>`;
     else g+=`<circle cx="${x(f)}" cy="${y(i)}" r="11" fill="${col}" stroke="#1d1410" stroke-width="1.5"/>`;
   });
@@ -217,8 +252,10 @@ function drawFB(s,shape,r){
 }
 $('roll').onclick=roll;$('dNote').onclick=roll;$('dShape').onclick=roll;
 $('reveal').onclick=()=>{if(!cur){roll();return}if($('sol').hidden)render();else{$('sol').hidden=true;$('reveal').textContent='Ver solución'}};
-for(const k of ['qual','nota']) $(k).onchange=()=>{store.set('caged-'+k,$(k).value);if(k==='nota'&&cur){showDice(cur);if(!$('sol').hidden)render()}};
+$('nota').onchange=()=>{store.set('caged-nota',$('nota').value);if(cur){showDice(cur);if(!$('sol').hidden)render()}};
 document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();roll()}if(e.key==='s'||e.key==='S')$('reveal').click()});
+// Comprobación interna: cada forma solo usa notas del acorde y contiene todas las notas del tipo (para revisar en consola)
+window.__cagedCheck=()=>{const out=[];for(const[k,s]of Object.entries(SHAPES))for(const[t,v]of Object.entries(s.v)){const pc=(s.base+3)%12,c={pc,shape:k};const r=fretOf(c);const tones=TYPES[t].iv.map(i=>(pc+i)%12);const got=v.map((o,i)=>o===null?null:(OPEN[i]+r+o)%12).filter(n=>n!==null);const extra=got.filter(n=>!tones.includes(n)),missing=tones.filter(n=>!got.includes(n));out.push([k,t,extra.length===0,missing.length===0?'completo':'falta '+missing.map(m=>(m-pc+12)%12).join(',')])}return out};
 }
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
