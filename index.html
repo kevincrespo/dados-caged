@@ -35,6 +35,7 @@ h1{font:400 clamp(28px,6vw,44px)/1.05 "Archivo Black",Archivo,sans-serif;margin:
 .die .v{font:400 clamp(38px,11vw,84px)/1 "Archivo Black",sans-serif;letter-spacing:-.02em}
 .die .v.long{font-size:clamp(28px,8vw,60px)}
 .die .v.xlong{font-size:clamp(20px,5.6vw,38px)}
+.die .v.xxlong{font-size:clamp(15px,4.1vw,27px)}
 .die .n{font-size:clamp(14px,3.4vw,18px);color:#5a473b;font-weight:600;margin-top:6px;text-align:center}
 .die.shape{background:linear-gradient(155deg,#4a2c1e,var(--wood));color:var(--pearl);box-shadow:0 2px 0 #6a4330 inset,0 -6px 0 #241409 inset,0 14px 28px rgba(40,20,10,.35)}
 .die.shape .k,.die.shape .n{color:#d7c3ad}
@@ -111,9 +112,10 @@ button.b.alt{background:transparent;color:var(--ink)}
       <div class="chips" id="typeChips">
         <label class="chip"><input type="checkbox" value="maj"><span>Mayor</span></label>
         <label class="chip"><input type="checkbox" value="min"><span>Menor (m)</span></label>
-        <label class="chip"><input type="checkbox" value="7"><span>Séptima (7)</span></label>
-        <label class="chip"><input type="checkbox" value="maj7"><span>Séptima mayor (maj7)</span></label>
-        <label class="chip"><input type="checkbox" value="m7"><span>Menor séptima (m7)</span></label>
+        <label class="chip"><input type="checkbox" value="maj7"><span>Mayor con 7.ª mayor (maj7)</span></label>
+        <label class="chip"><input type="checkbox" value="7"><span>Mayor con 7.ª menor (7)</span></label>
+        <label class="chip"><input type="checkbox" value="mmaj7"><span>Menor con 7.ª mayor (m(maj7))</span></label>
+        <label class="chip"><input type="checkbox" value="m7"><span>Menor con 7.ª menor (m7)</span></label>
       </div>
       <p class="hint" id="typeHint" aria-live="polite"></p>
     </fieldset>
@@ -135,28 +137,29 @@ const OPEN=[4,9,2,7,11,4]; // notas al aire de cuerda 6 a 1 (Mi La Re Sol Si Mi)
 const TYPES={
   maj:{sym:'',es:'mayor',en:'major',iv:[0,4,7]},
   min:{sym:'m',es:'menor',en:'minor',iv:[0,3,7]},
-  '7':{sym:'7',es:'séptima',en:'seventh',iv:[0,4,7,10]},
-  maj7:{sym:'maj7',es:'séptima mayor',en:'major seventh',iv:[0,4,7,11]},
-  m7:{sym:'m7',es:'menor séptima',en:'minor seventh',iv:[0,3,7,10]}
+  maj7:{sym:'maj7',es:'mayor con 7.ª mayor',en:'major seventh',iv:[0,4,7,11]},
+  '7':{sym:'7',es:'mayor con 7.ª menor',en:'dominant seventh',iv:[0,4,7,10]},
+  mmaj7:{sym:'m(maj7)',es:'menor con 7.ª mayor',en:'minor major seventh',iv:[0,3,7,11]},
+  m7:{sym:'m7',es:'menor con 7.ª menor',en:'minor seventh',iv:[0,3,7,10]}
 };
 // Formas: trastes relativos a la fundamental, de cuerda 6 a 1 (null = no se toca)
 // base = nota al aire de la cuerda de la fundamental; minR = traste mínimo para que la forma quepa en el mástil
 const SHAPES={
   C:{es:'Do',base:9,minR:3,rootStr:'5.ª (La)',barre:null,v:{
     maj:[null,0,-1,-3,-2,-3], min:[null,0,-2,-3,-2,null], '7':[null,0,-1,0,-2,-3],
-    maj7:[null,0,-1,-3,-3,-3], m7:[null,0,-2,0,-2,null]}},
+    maj7:[null,0,-1,-3,-3,-3], m7:[null,0,-2,0,-2,null], mmaj7:[null,0,-2,-3,-3,null]}},
   A:{es:'La',base:9,minR:0,rootStr:'5.ª (La)',barre:[1,5],v:{
     maj:[null,0,2,2,2,0], min:[null,0,2,2,1,0], '7':[null,0,2,0,2,0],
-    maj7:[null,0,2,1,2,0], m7:[null,0,2,0,1,0]}},
+    maj7:[null,0,2,1,2,0], m7:[null,0,2,0,1,0], mmaj7:[null,0,2,1,1,0]}},
   G:{es:'Sol',base:4,minR:3,rootStr:'6.ª (Mi grave)',barre:null,v:{
     maj:[0,-1,-3,-3,-3,0], min:[0,-2,-3,-3,0,0], '7':[0,-1,-3,-3,-3,-2],
-    maj7:[0,-1,-3,-3,-3,-1], m7:[0,-2,-3,-3,0,-2]}},
+    maj7:[0,-1,-3,-3,-3,-1], m7:[0,-2,-3,-3,0,-2], mmaj7:[0,-2,-3,-3,0,-1]}},
   E:{es:'Mi',base:4,minR:0,rootStr:'6.ª (Mi grave)',barre:[0,5],v:{
     maj:[0,2,2,1,0,0], min:[0,2,2,0,0,0], '7':[0,2,0,1,0,0],
-    maj7:[0,2,1,1,0,0], m7:[0,2,0,0,0,0]}},
+    maj7:[0,2,1,1,0,0], m7:[0,2,0,0,0,0], mmaj7:[0,2,1,0,0,0]}},
   D:{es:'Re',base:2,minR:0,rootStr:'4.ª (Re)',barre:null,v:{
     maj:[null,null,0,2,3,2], min:[null,null,0,2,3,1], '7':[null,null,0,2,1,2],
-    maj7:[null,null,0,2,2,2], m7:[null,null,0,2,1,1]}}
+    maj7:[null,null,0,2,2,2], m7:[null,null,0,2,1,1], mmaj7:[null,null,0,2,2,1]}}
 };
 const $=id=>document.getElementById(id);
 let cur=null;
@@ -202,7 +205,7 @@ function pick(){
 }
 function showDice(c){
   const v=$('vNote'),txt=name(c,false);
-  v.textContent=txt;v.className='v'+(txt.length>=6?' xlong':txt.length>=4?' long':'');
+  v.textContent=txt;v.className='v'+(txt.length>=9?' xxlong':txt.length>=6?' xlong':txt.length>=4?' long':'');
   $('nNote').textContent=name(c,true);
   $('vShape').textContent=c.shape;
   $('nShape').textContent='Forma de '+SHAPES[c.shape].es;
